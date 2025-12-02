@@ -1,0 +1,97 @@
+pipeline {
+
+    agent any
+
+    options {
+        buildDiscarder logRotator(
+            daysToKeepStr: '15',
+            numToKeepStr: '10'
+        )
+    }
+
+    environment {
+        POLITE_ID = "5439496A"
+    }
+
+    stages {
+
+        stage("5439496A-S1") {
+            steps {
+                echo "${env.POLITE_ID}-S1: Release environment is ready."
+                sh 'whoami'
+            }
+        }
+
+        stage("5439496A-S2") {
+            steps {
+                echo "${env.POLITE_ID}-S2: Release Windows checked - Continue the pipeline"
+            }
+        }
+
+        stage("5439496A-S3") {
+            steps {
+                script {
+                    def politeId = env.POLITE_ID.toLowerCase()
+                    def containerName = "${politeId}-web-server"
+                    def imageName = "${politeId}-temp-server-image"
+                    def hostPort = "32700"
+                    
+                    // Remove existing container if running or exists
+                    sh """
+                        if [ \$(docker ps -aq -f name=^${containerName}\$) ]; then
+                            echo "Removing existing container ${containerName}."
+                            docker rm -f ${containerName}
+                        else
+                            echo "No existing container named ${containerName} found."
+                        fi
+                    """
+                    
+                    // Run new container with Apache exposed on host port 32700
+                    sh """
+                        docker run -d --name ${containerName} -p ${hostPort}:80 ${imageName}
+                    """
+
+                    echo "${politeId}-S3: Web Server is setup and running"
+                }
+            }
+        }
+
+        stage("5439496A-parallel-S4") {
+            parallel {
+                stage("5439496A-S4A") {
+                    steps {
+                        echo "${env.POLITE_ID}-parallel-S4A: SQL Injection (SQLi) Test – Report Generated"
+                    }
+                }
+
+                stage("5439496A-S4B") {
+                    steps {
+                        echo "${env.POLITE_ID}-parallel-S4B: Cross-Site Scripting (XSS) Test – Report Generated"
+                    }
+                }
+            }
+        }
+
+        stage("5439496A-S5") {
+            steps {
+                script {
+                    try {
+                        input(
+                            message: "${env.POLITE_ID}, after checking security reports, continue the pipeline?",
+                            ok: "Proceed"
+                        )
+                    } catch (e) {
+                        error "Pipeline aborted by user."
+                    }
+                }
+            }
+        }
+
+        stage("5439496A-S6") {
+            steps {
+                echo "${env.POLITE_ID}-S6: Getting ready for next phase"
+            }
+        }
+
+    }
+}
